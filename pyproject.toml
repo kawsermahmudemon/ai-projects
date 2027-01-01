@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-projects"
+version = "3.0.0"
+description = "Seven working AI projects behind one web app: chatbot, vision, digits, image generation, language model, AutoML and text analysis."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "MD Emon Sarker" }]
+dependencies = [
+    "fastapi>=0.115,<1",
+    "httpx>=0.27,<1",
+    "joblib>=1.4,<2",
+    "numpy>=2,<3",
+    "onnxruntime>=1.20,<2",
+    "opencv-python-headless>=4.10,<6",
+    "pandas>=2.2,<4",
+    "pillow>=11",
+    "pypdf>=5",
+    "python-multipart>=0.0.18",
+    "scikit-learn>=1.6,<1.12",
+    "spacy>=3.8,<3.9",
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+    "uvicorn>=0.32,<1",
+]
+
+[project.optional-dependencies]
+train = ["onnx>=1.17", "timm>=1.0", "torch>=2.5", "vaderSentiment>=3.3"]
+dev = ["pytest>=8", "pytest-cov>=6", "ruff>=0.9"]
+
+[project.scripts]
+ai-studio = "studio.__main__:main"
+
+[tool.setuptools]
+packages = ["shared", "studio", "chatbot", "vision", "digits", "genai", "tinygpt", "automl", "textlab"]
+
+[tool.setuptools.package-dir]
+chatbot = "ai-chatbot/chatbot"
+vision = "computer-vision/vision"
+digits = "deep-learning/digits"
+genai = "generative-ai/genai"
+tinygpt = "llm/tinygpt"
+automl = "machine-learning/automl"
+textlab = "natural-language-processing/textlab"
+
+[tool.setuptools.package-data]
+"*" = ["artifacts/*", "data/*", "samples/*", "knowledge/*", "static/*", "static/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["error", "ignore::DeprecationWarning", "ignore::PendingDeprecationWarning"]
+markers = ["download: needs the pretrained vision models (about 60 MB, fetched once)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "C4", "RUF"]
+ignore = [
+    "E501", # the formatter wraps code; what remains are long word lists
+    "S310", # every download URL is a constant in this repository
+    "S311", # random numbers here are for sampling, not for security
+    "B008", # FastAPI declares parameters through default values
+    "RUF001", "RUF002", "RUF003", # Bangla text is intentional
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[tool.coverage.run]
+source = ["shared", "studio", "chatbot", "vision", "digits", "genai", "tinygpt", "automl", "textlab"]
+omit = ["*/train.py", "*/evaluate.py", "*/model.py", "*/data.py", "*/__main__.py"]

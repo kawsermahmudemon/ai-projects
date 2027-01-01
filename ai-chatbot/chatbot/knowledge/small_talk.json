@@ -1,0 +1,18 @@
+[
+  {"phrases": ["hello", "hi", "hey", "hello there", "hi there", "good morning", "good afternoon", "good evening", "howdy", "whats up", "what s up", "greetings"],
+   "replies": ["Hello! Ask me about machine learning or the projects here, or add a document and ask about that.", "Hi! What would you like to know?"]},
+  {"phrases": ["হ্যালো", "হাই", "আসসালামু আলাইকুম", "সালাম", "নমস্কার", "শুভ সকাল", "কেমন আছেন", "কেমন আছ", "কেমন আছো"],
+   "replies": ["হ্যালো! মেশিন লার্নিং বা এখানকার প্রজেক্ট নিয়ে প্রশ্ন করতে পারেন, অথবা একটা ডকুমেন্ট যোগ করে সেটা নিয়ে জিজ্ঞেস করুন।"]},
+  {"phrases": ["how are you", "how are you doing", "how is it going"],
+   "replies": ["Running normally, thanks. What would you like to know?"]},
+  {"phrases": ["bye", "goodbye", "see you", "see ya", "take care", "farewell", "good night", "বিদায়", "আল্লাহ হাফেজ", "শুভ রাত্রি"],
+   "replies": ["Goodbye!"]},
+  {"phrases": ["thanks", "thank you", "thanks a lot", "thank you so much", "thank you very much", "thx", "cheers", "ধন্যবাদ", "অনেক ধন্যবাদ"],
+   "replies": ["You're welcome!"]},
+  {"phrases": ["who are you", "what are you", "introduce yourself", "what is your name", "whats your name", "tell me about yourself", "what can you do", "what do you do", "help", "help me"],
+   "replies": ["I'm a small search-based chatbot. I find the passage that best answers your question and show you where it came from. I know a set of notes about AI and the projects in this repository, and you can add your own PDF, text or Markdown files."]},
+  {"phrases": ["তুমি কে", "আপনি কে", "তোমার নাম কি", "তোমার নাম কী", "আপনার নাম কী", "তুমি কি করতে পারো", "তুমি কী করতে পারো", "আপনি কী করতে পারেন", "সাহায্য"],
+   "replies": ["আমি একটা ছোট চ্যাটবট। আপনার প্রশ্নের সঙ্গে সবচেয়ে মেলে এমন লেখা খুঁজে বের করি আর উত্তরটা কোথা থেকে এলো সেটাও দেখাই। আপনি নিজের PDF, টেক্সট বা Markdown ফাইলও যোগ করতে পারেন।"]},
+  {"phrases": ["tell me a joke", "joke", "make me laugh", "say something funny"],
+   "replies": ["Why did the neural network go to therapy? Too many hidden layers.", "Why do programmers prefer dark mode? Because light attracts bugs."]}
+]

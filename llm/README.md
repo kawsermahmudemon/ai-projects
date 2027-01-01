@@ -1,22 +1,54 @@
-# 🧠 Ultimate LLM Toolkit (V2.0 MAX)
+# Writer
 
-Welcome to the **Ultimate LLM Toolkit V2.0 MAX**! This is your all-in-one local LLM inference dashboard. No internet required, no API keys, pure neural power.
+A small GPT: tokenizer, transformer, training loop and sampling, all written from scratch.
 
-## ✨ Jaw-Dropping Features
-- **✍️ Neural Text Generation:** Generate creative text continuations using GPT-2 with adjustable creativity (temperature) and length.
-- **🎭 Sentiment Analysis:** Analyze the tone of any text using DistilBERT with a slick UI and confidence scoring.
-- **📑 Document Summarization:** Condense long articles into short, precise paragraphs instantly using DistilBART.
-- **⚡ 100% Offline & Private:** Runs entirely locally on your CPU/GPU.
-- **🌌 Cyber UI:** Breathtaking dark-mode Streamlit UI with unified tabs.
+| | |
+| --- | --- |
+| Size | 1,973,376 parameters: 4 layers, 6 heads, width 192 |
+| Data | Tiny Shakespeare, 1.1 MB: 90% for training, 5% for validation, 5% for testing |
+| Test loss | 3.42 per token (perplexity 31, 2.22 bits per byte) |
 
-## 🚀 How to Run
+## Use it
 
-```cmd
-cd c:\Github\ai-projects\llm
-python -m venv venv
-.\venv\Scripts\activate
-pip install -r requirements.txt
-streamlit run app.py
+```bash
+python -m tinygpt "ROMEO:" --temperature 0.8
 ```
 
-> **Note:** The first run will automatically download the transformer models (~2GB total) from HuggingFace to your local cache. Subsequent runs will be instant!
+A sample, exactly as the model wrote it (`--seed 1`):
+
+```
+ROMEO:
+How wilt thou be sworn?
+
+ROMEO:
+I will, my lord.
+
+ROMEO:
+Well, I pray thee, farewell; hie thee, good night.
+```
+
+## How it works
+
+**Tokenizer** (`bpe.py`). Byte-pair encoding starts from the 256 possible bytes and keeps merging the most frequent pair
+until there are 1,024 tokens. Unknown characters fall back to bytes, so any text survives a round trip, Bangla and emoji
+included.
+
+**Model** (`model.py`). A decoder-only transformer with rotary position embeddings, normalisation before each layer, and
+input and output embeddings that share their weights.
+
+**Sampling** (`__init__.py`). Temperature, top-k and top-p. The web page colours each token by how unsure the model was
+and shows what else it considered.
+
+## Train it
+
+```bash
+pip install -e ".[train]"
+python -m tinygpt.train --steps 3000
+```
+
+This takes about an hour on two CPU cores. The version with the lowest validation loss is kept.
+
+## Limits
+
+One megabyte of text is enough to learn spelling, the layout of a play and a Shakespearean tone. It is not enough to
+learn facts or meaning. The model reads at most 128 tokens back and cannot answer questions.

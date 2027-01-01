@@ -1,73 +1,46 @@
-# 🌟 Ultimate AI Vision System (V2.0 MAX)
+# Vision
 
-Welcome to the **Ultimate AI Vision System**, a state-of-the-art real-time computer vision application built with Python, OpenCV, and Ultralytics YOLOv11/YOLOv8! 
+Eight effects for photos, videos and your camera.
 
-This project transforms your standard webcam into an incredibly powerful AI camera capable of running 7 jaw-dropping vision models in real-time.
+| Mode | What it does | Model |
+| --- | --- | --- |
+| `objects` | Finds 80 kinds of objects | YOLOX-S |
+| `explain` | Names the picture and highlights the reason | MobileNetV2 |
+| `pose` | Marks the joints of up to six people | MoveNet MultiPose |
+| `anonymise` | Covers faces with a mosaic | YuNet |
+| `portrait` | Blurs the background | U2-Net (small) |
+| `cutout` | Replaces the background with white | U2-Net (small) |
+| `hologram` | Redraws the subject as glowing lines | U2-Net (small) |
+| `heatmap` | Colours the picture by brightness | YOLOX-S for the labels |
 
----
+## Use it
 
-## ✨ Features & AI Modes
+```bash
+python -m vision image photo.jpg --mode anonymise --out hidden.jpg
+python -m vision video clip.mp4 --mode pose --out pose.mp4
+python -m vision webcam
+```
 
-Press the numbers **`1` to `7`** on your keyboard to instantly switch between these incredible AI modes:
+In the webcam window, `1` to `8` change the mode, `S` saves a picture, `R` starts and stops recording and `Q` quits. That
+window needs `opencv-python` instead of `opencv-python-headless`. The camera on the web page works without it.
 
-### 1️⃣ Supreme Detection [600 Classes]
-Uses a zero-shot model (YOLO-World) to detect over 600 everyday objects with extreme accuracy. It draws bounding boxes and confidence scores in real-time.
+## How it works
 
-### 2️⃣ Pixel-Perfect Segmentation
-Uses the YOLO11 Segmentation model to not just draw a box, but to perfectly trace the exact pixel outline of people and objects, highlighting them with a colorful translucent mask.
+The networks are pretrained. The code around them is not: resizing, decoding the raw output into boxes, removing
+duplicates and drawing are all in `inference.py` and `effects.py`.
 
-### 3️⃣ Human Skeleton Tracking
-Uses the YOLO11 Pose Estimation model to detect human bodies and map out their skeleton (joints, arms, legs, face) in real-time.
+- **Models are verified.** `models.py` lists the source, licence and SHA-256 checksum of each one. A file that does not
+  match is deleted.
+- **Licences are permissive.** An earlier version used Ultralytics YOLO. Its AGPL licence does not fit an MIT project, so
+  it was replaced. The price is 80 object classes instead of 600.
+- **Small faces.** Large photos are scanned as a whole and again in overlapping tiles.
+- **The highlight in `explain` is real.** It is the class activation map of the network, not an edge filter.
 
-### 4️⃣ Privacy Anonymizer (Censor Mode)
-Automatically detects people in the frame and heavily pixelates/censors them, drawing a red "CENSORED" warning. Perfect for privacy-focused video feeds.
+`scripts/export_classifier.py` rebuilds the MobileNetV2 file from the public weights.
 
-### 5️⃣ Holographic Cyberpunk Vision
-Extracts the human body from the background, darkens it, and wraps it in a glowing neon-green digital wireframe (Canny edges), creating a Sci-Fi Matrix/Hologram effect.
+## Limits
 
-### 6️⃣ Thermal Night Vision (Heatmap)
-Converts your camera into a Predator-style thermal imaging camera using OpenCV's Inferno colormap, while still running object detection in the dark.
-
-### 7️⃣ Cinematic Portrait (Background Blur)
-Mimics a high-end DSLR camera or iPhone Portrait Mode. It uses the segmentation mask to perfectly isolate you and heavily blurs the entire background!
-
----
-
-## 🎮 Controls
-
-While the camera is running, you have full control using your keyboard:
-
-- **`1` - `7`**: Switch between the AI modes instantly.
-- **`R`**: Start or Stop **Video Recording**. The video will be saved as an `.mp4` file in the `outputs/` folder.
-- **`S`**: Instantly save a high-quality **Screenshot** (`.jpg`) to the `outputs/` folder.
-- **`Q`**: Quit the application safely.
-
----
-
-## 🚀 How to Run
-
-1. Open your terminal or command prompt.
-2. Navigate to the project directory:
-   ```cmd
-   cd c:\Github\ai-projects\computer-vision
-   ```
-3. Activate the virtual environment:
-   ```cmd
-   .\venv\Scripts\activate
-   ```
-4. Run the Ultimate Vision System:
-   ```cmd
-   python ultimate_vision_system.py
-   ```
-
-*(Note: The first time you run it, it might take a few moments to automatically download the required AI models).*
-
----
-
-## 🛠️ Technologies Used
-* **Python 3**
-* **OpenCV** (Image processing, UI, and rendering)
-* **Ultralytics (YOLO11 & YOLOv8-World)** (Deep Learning models)
-* **NumPy** (Matrix mathematics and pixel manipulation)
-
-Enjoy exploring the cutting-edge of AI computer vision! 🚀
+- **Check hidden faces yourself before you publish a picture.** Faces from the side, in shadow or far away can be missed,
+  and clothes or places can still identify a person.
+- `heatmap` only looks thermal. An ordinary camera cannot measure temperature.
+- Saved videos have no sound.

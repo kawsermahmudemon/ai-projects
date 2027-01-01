@@ -1,0 +1,47 @@
+{
+ "sentiment": {
+  "dataset": "SST-2 sentences (7,792 for training, 1,821 for testing)",
+  "test_accuracy": 0.8138385502471169,
+  "test_macro_f1": 0.8136747028862479,
+  "vader_baseline_accuracy": 0.6639209225700164,
+  "chosen_c": 10
+ },
+ "topics": {
+  "dataset": "AG News (120,000 articles for training, 7,600 for testing)",
+  "test_accuracy": 0.9236842105263158,
+  "test_macro_f1": 0.9235609161136658,
+  "chosen_c": 3,
+  "labels": [
+   "world",
+   "sports",
+   "business",
+   "science and technology"
+  ],
+  "confusion_matrix": [
+   [
+    1737,
+    47,
+    70,
+    46
+   ],
+   [
+    19,
+    1864,
+    12,
+    5
+   ],
+   [
+    57,
+    13,
+    1694,
+    136
+   ],
+   [
+    42,
+    17,
+    116,
+    1725
+   ]
+  ]
+ }
+}

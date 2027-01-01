@@ -1,45 +1,46 @@
-# 🧠 Ultimate Deep Learning Studio (V2.0 MAX)
+# Digits
 
-Welcome to the **Ultimate Deep Learning Studio V2.0 MAX**, a state-of-the-art vision analysis platform.
+A convolutional network that reads handwritten digits and shows why it chose each answer.
 
-This project uses Deep Convolutional Neural Networks via PyTorch to classify any uploaded image into one of 1000 categories, offering multiple architectures and advanced feature map visualizations.
+| | |
+| --- | --- |
+| Test accuracy | 99.64% on 10,000 MNIST digits (36 mistakes) |
+| Size | 72,666 parameters, 0.3 MB |
+| Data | 55,000 digits for training, 5,000 for validation |
 
----
+## Use it
 
-## ✨ Jaw-Dropping Features
+```bash
+python -m digits photo.jpg
+```
 
-- **🌐 Multi-Model Architecture:** Instantly switch between MobileNet V2 (Fast), ResNet-50 (Balanced), and DenseNet-121 (Accurate) without restarting!
-- **🔬 Neural Edge Activation Maps:** Peek inside the "mind" of the AI by visualizing the low-level edge features it extracts from your image using pseudo-thermal activation colormaps.
-- **📊 Interactive Confidence Bars:** View the top 5 predictions with beautiful progress bars showing exact confidence percentages.
-- **⚡ Offline Inference:** Runs entirely locally on your CPU/GPU. No internet required after initial weights download.
-- **🎨 Beautiful Cyber UI:** A stunning dark-mode Streamlit interface with gradient headers.
+```python
+from PIL import Image
+from digits import predict
 
----
+result = predict(Image.open("photo.jpg"))
+result.digit, result.probabilities, result.evidence
+```
 
-## 🚀 How to Run
+## How it works
 
-1. Open your terminal or command prompt.
-2. Navigate to the project directory:
-   ```cmd
-   cd c:\Github\ai-projects\deep-learning
-   ```
-3. Activate the virtual environment:
-   ```cmd
-   .\venv\Scripts\activate
-   ```
-4. Install dependencies:
-   ```cmd
-   pip install -r requirements.txt
-   ```
-5. Start the Web Interface:
-   ```cmd
-   streamlit run app.py
-   ```
+**Getting real drawings right.** Models with 99% on MNIST often fail on real drawings, because MNIST digits are white on
+black, fill a 20 by 20 box and are centred by mass. `normalise` brings any input into that form. During training the
+digits are also rotated, stretched, slanted and shifted at random.
 
----
+**Explaining the answer.** The last layers are global average pooling and a single linear layer. The score of a digit is
+therefore exactly the average of a 14 by 14 map plus a constant, and that map is what the app shows. It is not an
+approximation, and a test checks that the numbers add up.
 
-## 🛠️ Technologies Used
-* **Python 3**
-* **PyTorch & Torchvision** (Deep Learning Backend)
-* **OpenCV** (For Neural Edge Activation visualizations)
-* **Streamlit** (UI Framework)
+## Train it
+
+```bash
+pip install -e ".[train]"
+python -m digits.train --epochs 10
+```
+
+This takes about 15 minutes on two CPU cores. The network with the best validation score is kept and then tested once.
+
+## Limits
+
+It expects one digit on a plain background. It always answers with a digit, even if you draw a letter or a cat.

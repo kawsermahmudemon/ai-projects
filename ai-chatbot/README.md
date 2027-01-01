@@ -1,49 +1,43 @@
-# 🤖 Ultimate AI Chatbot (V2.0 MAX)
+# Chat
 
-Welcome to the **Ultimate AI Chatbot V2.0 MAX**, an incredibly powerful, fully offline, and 100% free Large Language Model (LLM) application. 
+A chatbot that answers from documents and always shows the passage behind the answer. It understands questions in English
+and Bangla, and when nothing fits it says so instead of inventing something.
 
-This project completely replaces standard TF-IDF and basic machine learning with **TinyLlama-1.1B**—a state-of-the-art 1.1 Billion parameter neural network running entirely on your local machine's CPU!
+## Use it
 
----
+```bash
+python -m chatbot
+python -m chatbot --document report.pdf --document rules.md
+```
 
-## ✨ Jaw-Dropping Features (3 AI Modes)
+Without documents it knows a set of notes about AI, in `chatbot/knowledge/`. As soon as you add documents, it answers from
+those only.
 
-- **💬 1. Standard Chat Mode:** The AI remembers your entire chat history and context during the session. It can answer questions, write stories, and chat fluently.
-- **💻 2. Code Copilot Mode:** Optimized for programming! The AI acts as a Senior Software Engineer, writing clean, optimized, and heavily commented code with beautiful syntax highlighting.
-- **📄 3. Document Q&A (RAG) Mode:** Upload a PDF document directly into the chat, and the AI will analyze its text and answer questions specifically based on your document's context!
-- **🔒 100% Private & Offline:** No internet connection required after the initial model download. No API keys, no monthly fees, and no data leaves your computer.
-- **🎨 Beautiful Cyber Web UI:** Built with Streamlit, providing a ChatGPT-like interface with a sleek dark mode layout and gradient headers.
+## How it works
 
----
+1. **Read.** PDF, text and Markdown files are cut at headings and paragraphs into passages of about 700 characters.
+2. **Search.** Passages are ranked with BM25, a formula that rewards rare words. A misspelt word is matched to the closest
+   known one, so "machne lerning" still works.
+3. **Decide.** The score says how much of the question a passage covers. Words that appear nowhere lower it. Below a
+   threshold the bot admits that it does not know.
+4. **Answer.** The sentences that fit best are quoted, together with their source. "Tell me more" and "why does it matter?"
+   are understood as follow-ups.
 
-## 🚀 How to Run
+## Answers written by a language model
 
-1. Open your terminal or command prompt.
-2. Navigate to the project directory:
-   ```cmd
-   cd c:\Github\ai-projects\ai-chatbot
-   ```
-3. Activate the virtual environment (if using one):
-   ```cmd
-   .\venv\Scripts\activate
-   ```
-4. Install dependencies:
-   ```cmd
-   pip install -r requirements.txt
-   ```
-5. Start the Streamlit Web Application:
-   ```cmd
-   streamlit run chatbot_ui.py
-   ```
+By default the bot quotes. It can also let a language model write the answer from the passages it found. Any server with an
+OpenAI-compatible chat endpoint works, for example [Ollama](https://ollama.com) on your own computer:
 
-*(Note: The very first time you run this, it will automatically download the TinyLlama model weights (~2.2 GB) from HuggingFace. Please be patient while it downloads!)*
+```bash
+ollama pull llama3.2
+CHATBOT_LLM_URL=http://localhost:11434/v1 CHATBOT_LLM_MODEL=llama3.2 ai-studio
+```
 
----
+Set `CHATBOT_LLM_KEY` if the service needs a key. Questions and passages are then sent to that server. If it cannot be
+reached, the bot goes back to quoting.
 
-## 🛠️ Technologies Used
-* **Python 3**
-* **Streamlit** (For the beautiful Chat UI)
-* **HuggingFace Transformers** (For LLM pipeline and Tokenization)
-* **PyTorch** (Deep learning backend)
-* **PyPDF2** (For Document Parsing & RAG)
-* **TinyLlama-1.1B-Chat** (The core AI brain)
+## Limits
+
+- The search compares words, not meanings. "How do I get my money back?" does not find a passage that only says "refund".
+- Scanned PDFs contain pictures instead of text and need OCR first.
+- A Bangla question finds only Bangla text, and an English question only English text.
