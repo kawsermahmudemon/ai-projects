@@ -78,7 +78,7 @@ class ChatBot:
         self.history: list[tuple[str, str]] = []
         self.documents: dict[str, list[Passage]] = {}
         self._index: Index | None = None
-        self._topic = ""
+        self.topic = ""
         self._language_model = language_model
 
     def add_document(self, name: str, text: str) -> int:
@@ -99,16 +99,16 @@ class ChatBot:
     def _rebuild(self) -> None:
         passages = [p for group in self.documents.values() for p in group]
         self._index = Index(passages) if passages else None
-        self._topic = ""
+        self.topic = ""
 
     def _search(self, question: str) -> list[Hit]:
         # Added documents are what the question is about, so a weaker match is still worth showing.
         index, minimum = (self._index, 0.3) if self._index else (_library_index(), 0.45)
-        if self._topic and _is_follow_up(question):
-            return index.search(f"{self._topic} {question}", minimum=minimum)
+        if self.topic and _is_follow_up(question):
+            return index.search(f"{self.topic} {question}", minimum=minimum)
         hits = index.search(question, minimum=minimum)
         if hits:
-            self._topic = question
+            self.topic = question
         return hits
 
     def reply(self, message: str) -> Reply:

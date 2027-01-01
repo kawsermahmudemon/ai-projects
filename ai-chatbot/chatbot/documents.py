@@ -10,7 +10,7 @@ from pypdf.errors import PyPdfError
 from shared import InputError
 
 MAX_PAGES = 200
-MAX_CHARACTERS = 400_000
+MAX_CHARACTERS = 200_000
 
 
 def extract_text(name: str, payload: bytes) -> str:

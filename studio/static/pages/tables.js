@@ -1,4 +1,4 @@
-import { bars, busy, filePicker, formData, getJson, h, intro, percent, statusLine } from "../lib.js";
+import { bars, busy, call, filePicker, formData, getJson, h, intro, percent, statusLine } from "../lib.js";
 
 const TITLES = { titanic: "Titanic passengers", iris: "Iris flowers", diabetes: "Diabetes progression" };
 const TARGETS = { titanic: "Survived", iris: "species", diabetes: "progression" };
@@ -21,7 +21,8 @@ export function render(main) {
       const select = h("select", {}, names.map((name) => h("option", { value: name, selected: name === (target ?? names.at(-1)) }, name)));
       const start = h("button", { onclick: () => busy(start, trainStatus, "Training three models with cross-validation. This can take up to a minute.", async () => {
         report.replaceChildren();
-        renderReport(await getJson("automl/train", { form: formData({ ...source, target: select.value }) }), report);
+        const request = { ...source, target: select.value };
+        renderReport(await getJson("automl/train", { form: formData(request) }), request, report);
       }) }, "Train the models");
       overview.append(
         h("h2", {}, `${body.rows.toLocaleString("en")} rows, ${names.length} columns`),
@@ -40,7 +41,7 @@ export function render(main) {
     h("button", { class: "quiet", onclick: () => load({ sample: name }, TARGETS[name]) }, TITLES[name] ?? name)))).catch(status.fail);
 }
 
-function renderReport(r, target) {
+function renderReport(r, request, target) {
   const status = statusLine();
   const answer = h("p", { class: "answer", role: "status" });
   const inputs = r.fields.map((field) => {
@@ -51,14 +52,19 @@ function renderReport(r, target) {
     return { field, control };
   });
   const ask = h("button", {}, "Predict");
+  const save = h("button", { type: "button", class: "quiet", onclick: () => busy(save, status, "Preparing the file.", async () => {
+    const url = URL.createObjectURL(await (await call("automl/download", { form: formData(request) })).blob());
+    h("a", { href: url, download: "model.joblib" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }) }, "Download the model");
   const form = h("form", { class: "stack", onsubmit: (event) => {
     event.preventDefault();
     busy(ask, status, "Predicting.", async () => {
       const row = Object.fromEntries(inputs.map(({ field, control }) => [field.name, control.value === "" ? null : field.number ? Number(control.value) : control.value]));
-      const [result] = (await getJson(`automl/models/${r.model_id}/predict`, { json: { rows: [row] } })).predictions;
+      const [result] = (await getJson("automl/predict", { form: formData({ ...request, rows: JSON.stringify([row]) }) })).predictions;
       answer.textContent = result.confidence === undefined ? `${r.target}: ${Number(result.prediction).toPrecision(4)}` : `${r.target}: ${result.prediction} (${percent(result.confidence)} sure)`;
     });
-  } }, h("div", { class: "fields" }, inputs.map(({ field, control }) => h("label", { class: "field" }, h("span", {}, field.name), control))), h("div", { class: "row" }, ask, h("a", { class: "button quiet", href: `/api/automl/models/${r.model_id}/download` }, "Download the model")), status.node, answer);
+  } }, h("div", { class: "fields" }, inputs.map(({ field, control }) => h("label", { class: "field" }, h("span", {}, field.name), control))), h("div", { class: "row" }, ask, save), status.node, answer);
   const better = r.metric === "balanced_accuracy";
   const important = r.importance.filter(([, value]) => value > 0).slice(0, 8);
   target.append(

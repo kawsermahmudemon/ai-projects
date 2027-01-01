@@ -1,99 +1,64 @@
-"""HTTP routes for the chatbot. Every visitor has a private conversation that expires."""
+"""HTTP routes for the chatbot.
+
+The server remembers nothing. The browser keeps the documents and the conversation and
+sends what is needed with every question, so visitors can never see each other's files
+and any server can answer any request.
+"""
 
 from __future__ import annotations
 
-import secrets
-import threading
-import time
-from collections import OrderedDict
-
-from fastapi import APIRouter, File, Header, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, UploadFile
 from pydantic import BaseModel, Field
 
-from . import ChatBot
-from .documents import extract_text
+from . import MAX_DOCUMENTS, ChatBot
+from .documents import MAX_CHARACTERS, extract_text
+from .search import split_document
 
 router = APIRouter(prefix="/api/chat", tags=["chatbot"])
-IDLE_SECONDS, MAX_SESSIONS = 3600, 500
 
 
-class Sessions:
-    """Conversations kept in memory: the oldest go first when space or time runs out."""
-
-    def __init__(self) -> None:
-        self._items: OrderedDict[str, tuple[float, ChatBot, threading.Lock]] = OrderedDict()
-        self._lock = threading.Lock()
-
-    def create(self) -> str:
-        key = secrets.token_urlsafe(24)
-        with self._lock:
-            self._expire()
-            self._items[key] = (time.monotonic(), ChatBot(), threading.Lock())
-            while len(self._items) > MAX_SESSIONS:
-                self._items.popitem(last=False)
-        return key
-
-    def get(self, key: str) -> tuple[ChatBot, threading.Lock]:
-        with self._lock:
-            self._expire()
-            if key not in self._items:
-                raise HTTPException(404, "This conversation has expired. Start a new one.")
-            _, bot, lock = self._items.pop(key)
-            self._items[key] = (time.monotonic(), bot, lock)
-            return bot, lock
-
-    def delete(self, key: str) -> None:
-        with self._lock:
-            self._items.pop(key, None)
-
-    def _expire(self) -> None:
-        limit = time.monotonic() - IDLE_SECONDS
-        while self._items and next(iter(self._items.values()))[0] < limit:
-            self._items.popitem(last=False)
+class Document(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=MAX_CHARACTERS)
 
 
-sessions = Sessions()
+class Exchange(BaseModel):
+    question: str = Field(max_length=2000)
+    answer: str = Field(max_length=5000)
 
 
-class Message(BaseModel):
+class Question(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
-
-
-@router.post("/sessions", status_code=201)
-def start() -> dict:
-    """Start a conversation. Send the returned id as the ``X-Session`` header."""
-    return {"session": sessions.create()}
-
-
-@router.delete("/sessions", status_code=204)
-def end(x_session: str = Header()) -> Response:
-    """Delete a conversation together with its documents."""
-    sessions.delete(x_session)
-    return Response(status_code=204)
+    topic: str = Field("", max_length=2000, description="The `topic` of the previous reply, for follow-up questions")
+    documents: list[Document] = Field([], max_length=MAX_DOCUMENTS)
+    history: list[Exchange] = Field([], max_length=3, description="The latest exchanges, oldest first")
 
 
 @router.post("/messages")
-def send(body: Message, x_session: str = Header()) -> dict:
-    bot, lock = sessions.get(x_session)
-    with lock:
-        reply = bot.reply(body.message)
-    return {"text": reply.text, "kind": reply.kind, "sources": reply.sources, "generated": reply.generated}
+def send(body: Question) -> dict:
+    bot = ChatBot()
+    for document in body.documents:
+        bot.add_document(document.name, document.text)
+    bot.topic = body.topic
+    bot.history = [(e.question, e.answer) for e in body.history]
+    reply = bot.reply(body.message)
+    return {
+        "text": reply.text,
+        "kind": reply.kind,
+        "sources": reply.sources,
+        "generated": reply.generated,
+        "topic": bot.topic,
+    }
 
 
-@router.post("/documents", status_code=201)
-def add(file: UploadFile = File(...), x_session: str = Header()) -> dict:
-    """Add a PDF, text or Markdown file to this conversation only."""
-    bot, lock = sessions.get(x_session)
-    name = (file.filename or "document").replace("\\", "/").rsplit("/", 1)[-1][:120]
+@router.post("/documents")
+def read(file: UploadFile = File(...)) -> dict:
+    """Extract the text of a PDF, text or Markdown file and hand it back. Nothing is kept."""
+    name = (file.filename or "document").replace("\\", "/").rsplit("/", 1)[-1][-120:]
     text = extract_text(name, file.file.read())
-    with lock:
-        passages = bot.add_document(name, text)
-        return {"name": name, "passages": passages, "documents": list(bot.documents)}
-
-
-@router.delete("/documents/{name}")
-def remove(name: str, x_session: str = Header()) -> dict:
-    bot, lock = sessions.get(x_session)
-    with lock:
-        bot.remove_document(name)
-        return {"documents": list(bot.documents)}
+    return {
+        "name": name,
+        "text": text,
+        "passages": len(split_document(name, text)),
+        "shortened": len(text) >= MAX_CHARACTERS,
+    }

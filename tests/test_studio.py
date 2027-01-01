@@ -1,11 +1,14 @@
 import base64
+import io
 import json
 from pathlib import Path
 
+import automl.api
+import joblib
 import pytest
 from fastapi.testclient import TestClient
 
-from studio.app import MAX_BODY, STATIC, create_app
+from studio.app import STATIC, create_app
 
 DOG = (STATIC / "sample-dog.jpg").read_bytes()
 
@@ -14,10 +17,6 @@ DOG = (STATIC / "sample-dog.jpg").read_bytes()
 def client():
     with TestClient(create_app(per_minute=0)) as client:
         yield client
-
-
-def session(client: TestClient) -> dict:
-    return {"X-Session": client.post("/api/chat/sessions").json()["session"]}
 
 
 def test_front_page_and_every_referenced_file(client: TestClient) -> None:
@@ -49,7 +48,7 @@ def test_overview_matches_the_training_reports(client: TestClient) -> None:
 
 def test_large_uploads_are_refused_even_without_a_length(client: TestClient) -> None:
     def endless():
-        for _ in range(MAX_BODY // 65536 + 2):
+        for _ in range(10 * 16 + 2):
             yield b"x" * 65536
 
     response = client.post("/api/digits/predict", content=endless())
@@ -58,8 +57,8 @@ def test_large_uploads_are_refused_even_without_a_length(client: TestClient) -> 
 
 def test_rate_limit_applies_to_writes_only() -> None:
     client = TestClient(create_app(per_minute=3))
-    codes = [client.post("/api/chat/sessions").status_code for _ in range(5)]
-    assert codes == [201, 201, 201, 429, 429]
+    codes = [client.post("/api/llm/tokenize", json={"text": "a"}).status_code for _ in range(5)]
+    assert codes == [200, 200, 200, 429, 429]
     assert client.get("/api/overview").status_code == 200
 
 
@@ -72,8 +71,6 @@ def test_errors_are_readable(client: TestClient) -> None:
 
 
 def test_digits(client: TestClient) -> None:
-    import io
-
     import numpy as np
     from PIL import Image
 
@@ -109,14 +106,22 @@ def test_tables_from_upload_to_download(client: TestClient) -> None:
     file = {"file": ("t.csv", f"score,passed,flag\n{rows}".encode())}
     profile = client.post("/api/automl/profile", files=file).json()
     assert profile["rows"] == 120 and len(profile["columns"]) == 3
-    trained = client.post("/api/automl/train", files=file, data={"target": "passed"}).json()
+    form = {"target": "passed"}
+    trained = client.post("/api/automl/train", files=file, data=form).json()
     assert trained["test"]["accuracy"] == 1 and trained["warnings"]
-    url = f"/api/automl/models/{trained['model_id']}"
-    answer = client.post(f"{url}/predict", json={"rows": [{"score": 8, "flag": "True"}, {"score": 1}]}).json()
+    rows = json.dumps([{"score": 8, "flag": "True"}, {"score": 1}])
+    automl.api._models.clear()  # another server, which has never seen this table, must give the same answer
+    answer = client.post("/api/automl/predict", files=file, data={**form, "rows": rows}).json()
     assert [p["prediction"] for p in answer["predictions"]] == ["yes", "no"]
-    assert len(client.get(f"{url}/download").content) > 500
-    assert client.get("/api/automl/models/unknown/download").status_code == 404
+    model = client.post("/api/automl/download", files=file, data=form).content
+    assert joblib.load(io.BytesIO(model))["target"] == "passed"
     assert client.post("/api/automl/profile").status_code == 422
+
+
+@pytest.mark.parametrize("rows", ["nonsense", "{}", "[]", "[1]", '[{"score": [1]}]'])
+def test_bad_rows_are_refused(client: TestClient, rows: str) -> None:
+    form = {"sample": "iris", "target": "species", "rows": rows}
+    assert client.post("/api/automl/predict", data=form).status_code == 422
 
 
 @pytest.mark.parametrize(("sample", "target"), [("iris", "species"), ("diabetes", "progression")])
@@ -125,17 +130,38 @@ def test_sample_tables(client: TestClient, sample: str, target: str) -> None:
     assert response.status_code == 200 and response.json()["fields"]
 
 
-def test_conversations_are_private(client: TestClient) -> None:
-    mine, yours = session(client), session(client)
+def test_chat_keeps_nothing_on_the_server(client: TestClient) -> None:
     file = {"file": ("../../secret.txt", b"The password hint is blue mango.")}
-    added = client.post("/api/chat/documents", files=file, headers=mine)
-    assert added.status_code == 201 and added.json()["documents"] == ["secret.txt"]
+    added = client.post("/api/chat/documents", files=file).json()
+    assert added["name"] == "secret.txt" and not added["shortened"]
     question = {"message": "What is the password hint?"}
-    assert "mango" in client.post("/api/chat/messages", json=question, headers=mine).json()["text"]
-    assert "mango" not in client.post("/api/chat/messages", json=question, headers=yours).json()["text"]
-    assert client.delete("/api/chat/documents/secret.txt", headers=mine).json()["documents"] == []
-    client.delete("/api/chat/sessions", headers=mine)
-    assert client.post("/api/chat/messages", json=question, headers=mine).status_code == 404
+    document = {"name": added["name"], "text": added["text"]}
+    assert "mango" in client.post("/api/chat/messages", json={**question, "documents": [document]}).json()["text"]
+    assert "mango" not in client.post("/api/chat/messages", json=question).json()["text"]
+
+
+def test_chat_follow_up_needs_the_topic(client: TestClient) -> None:
+    first = client.post("/api/chat/messages", json={"message": "What is overfitting?"}).json()
+    follow = {"message": "tell me more", "history": [{"question": "What is overfitting?", "answer": first["text"]}]}
+    assert client.post("/api/chat/messages", json=follow).json()["kind"] == "unknown"
+    reply = client.post("/api/chat/messages", json={**follow, "topic": first["topic"]}).json()
+    assert reply["sources"][0]["heading"] == "Overfitting"
+
+
+def test_visitors_behind_a_proxy_have_separate_limits(monkeypatch) -> None:
+    monkeypatch.setenv("CLIENT_IP_HEADER", "x-real-ip")
+    client = TestClient(create_app(per_minute=1))
+    codes = [
+        client.post("/api/llm/tokenize", json={"text": "a"}, headers={"x-real-ip": ip}).status_code
+        for ip in ("1.1.1.1", "1.1.1.1", "2.2.2.2")
+    ]
+    assert codes == [200, 429, 200]
+
+
+def test_vercel_entry_point() -> None:
+    from studio.vercel import app
+
+    assert TestClient(app).get("/healthz").json() == {"status": "ok"}
 
 
 @pytest.mark.download

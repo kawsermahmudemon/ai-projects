@@ -1,5 +1,6 @@
-import { bars, busy, call, choices, filePicker, formData, getJson, h, intro, statusLine } from "../lib.js";
+import { bars, busy, call, choices, filePicker, formData, getJson, h, intro, shrinkPhoto, statusLine } from "../lib.js";
 
+const LIVE_LIMIT = 120_000;
 const HELP = {
   objects: "Finds 80 kinds of everyday objects.",
   explain: "Names the picture and colours the area that led to the name.",
@@ -61,7 +62,9 @@ export function render(main) {
   const loop = async () => {
     const frame = h("canvas");
     let started = performance.now();
+    const end = started + LIVE_LIMIT;
     while (live) {
+      if (performance.now() > end) { stop(); status.say("The camera stopped after two minutes. Start it again to go on."); return; }
       if (!video.videoWidth || document.hidden) { await new Promise((done) => setTimeout(done, 100)); continue; }
       const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
       frame.width = video.videoWidth * scale; frame.height = video.videoHeight * scale;
@@ -98,7 +101,7 @@ export function render(main) {
     intro("Vision", "Choose what to do, then add a photo or switch on your camera."),
     h("div", { class: "split" },
       h("div", { class: "stack" }, modes, help,
-        h("div", { class: "row" }, camera, filePicker("Add a photo", "image/*", use)),
+        h("div", { class: "row" }, camera, filePicker("Add a photo", "image/*", async (file) => use(await shrinkPhoto(file)))),
         h("div", { class: "row" }, sample("sample-dog.jpg", "Try the dog"), sample("sample-astronaut.jpg", "Try the astronaut")),
         status.node, findings),
       h("div", { class: "stack" }, h("div", { class: "stage" }, empty, picture), h("div", { class: "row" }, compare, save), video)));

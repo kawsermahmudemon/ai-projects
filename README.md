@@ -48,6 +48,8 @@ docker build -t ai-projects .
 docker run --rm -p 8000:8000 ai-projects
 ```
 
+On Vercel, import the repository. `vercel.json` and `studio/vercel.py` contain everything it needs.
+
 Every project also has a command line:
 
 ```bash
@@ -82,9 +84,11 @@ tests/
   only ONNX Runtime and NumPy to run them, which keeps installation small.
 - **Published numbers come from code.** Training writes `artifacts/metrics.json`, and the interface reads that file.
   Settings are chosen on validation data. The test set is used once, at the end.
-- **Uploads are treated as hostile.** Files are limited to 10 MB and decoded in memory. Text models are stored as plain
+- **Uploads are treated as hostile.** Files are limited in size and decoded in memory. Text models are stored as plain
   arrays, not pickles. Requests are rate-limited, and a strict content security policy blocks foreign scripts.
-- **Visitors are kept apart.** Every chat has its own secret id and expires after an hour without use.
+- **The server remembers nothing.** Chats and documents stay in the visitor's browser and are sent along with each
+  question. Training is repeatable, so a model can be rebuilt from its table at any time. This keeps visitors apart and
+  lets the app run on any number of servers.
 
 ## Settings
 
@@ -94,13 +98,15 @@ All of them are optional environment variables.
 | --- | --- | --- |
 | `HOST`, `PORT` | `127.0.0.1`, `8000` | Address of the web server |
 | `RATE_LIMIT` | `240` | API writes per minute and visitor, `0` for no limit |
+| `MAX_UPLOAD_MB` | `10` | Largest request in megabytes |
+| `CLIENT_IP_HEADER` | not set | Header with the visitor's address, such as `x-real-ip` |
 | `FRAME_ANCESTORS` | `'none'` | Sites that may show the app in a frame |
 | `ONNX_THREADS` | `0` | Threads per model, `0` lets ONNX Runtime decide |
 | `AI_PROJECTS_CACHE` | `~/.cache/ai-projects` | Folder for downloaded models |
 | `CHATBOT_LLM_URL`, `CHATBOT_LLM_MODEL`, `CHATBOT_LLM_KEY` | not set | [Language model for the chatbot](ai-chatbot/#answers-written-by-a-language-model) |
 
-Chats and trained tables live in memory, so run one server process. Behind a reverse proxy, start uvicorn with
-`--proxy-headers`, or all visitors share one rate limit.
+Behind a reverse proxy, set `CLIENT_IP_HEADER`, or all visitors share one rate limit. Use only a header that your proxy
+always overwrites, because visitors can send any header themselves.
 
 ## Development
 

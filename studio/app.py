@@ -27,7 +27,6 @@ from shared import InputError
 
 logger = logging.getLogger("studio")
 STATIC = Path(__file__).parent / "static"
-MAX_BODY = 10 * 1024 * 1024
 ROUTERS = [
     chatbot.api.router,
     vision.api.router,
@@ -73,6 +72,8 @@ class Guard:
 
     def __init__(self, app: ASGIApp, per_minute: int, frames: str) -> None:
         self.app = app
+        self.max_megabytes = int(os.getenv("MAX_UPLOAD_MB", "10"))
+        self.ip_header = os.getenv("CLIENT_IP_HEADER", "").lower().encode()
         self.limiter = RateLimiter(per_minute) if per_minute else None
         self.policy = CONTENT_POLICY.format(frames=frames)
         self.framing = frames == "'none'"
@@ -106,6 +107,8 @@ class Guard:
 
         if path.startswith("/api/") and scope["method"] != "GET":
             visitor = scope["client"][0] if scope.get("client") else "unknown"
+            if self.ip_header:
+                visitor = dict(scope["headers"]).get(self.ip_header, visitor.encode()).decode("latin-1")
             if self.limiter and not self.limiter.allow(visitor):
                 await refuse(429, "Too many requests. Wait a few seconds and try again.")
                 return
@@ -117,8 +120,8 @@ class Guard:
                     return
                 chunk = message.get("body", b"")
                 size += len(chunk)
-                if size > MAX_BODY:
-                    await refuse(413, f"The file is too large. The limit is {MAX_BODY // 1024 // 1024} MB.")
+                if size > self.max_megabytes * 1024 * 1024:
+                    await refuse(413, f"The file is too large. The limit is {self.max_megabytes} MB.")
                     return
                 chunks.append(chunk)
                 more = message.get("more_body", False)

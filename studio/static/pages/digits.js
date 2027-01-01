@@ -1,4 +1,4 @@
-import { filePicker, getJson, h, intro, percent } from "../lib.js";
+import { filePicker, getJson, h, intro, percent, shrinkPhoto } from "../lib.js";
 import { drawingPad, explanation } from "./pad.js";
 
 export function render(main) {
@@ -10,7 +10,7 @@ export function render(main) {
     h("div", { class: "split drawing" },
       h("div", { class: "stack" }, drawing.pad,
         h("div", { class: "row" }, h("button", { class: "quiet", onclick: drawing.clear }, "Clear the pad"),
-          filePicker("Use a photo", "image/*", (file) => { drawing.clear(); drawing.recognise(file); }))),
+          filePicker("Use a photo", "image/*", async (file) => { drawing.clear(); drawing.recognise(await shrinkPhoto(file)); }))),
       h("div", { class: "stack" }, drawing.verdict, drawing.status.node, why.node)),
     facts);
   getJson("digits/metrics").then((m) => {

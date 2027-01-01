@@ -30,7 +30,7 @@ export async function call(path, { json, form, method, headers = {}, signal } = 
   }
   if (response.ok) return response;
   const body = await response.json().catch(() => ({}));
-  const error = new Error(body.detail || `The server answered with error ${response.status}.`);
+  const error = new Error(body.detail || (response.status === 413 && "The file is too large. Use a smaller one.") || `The server answered with error ${response.status}.`);
   error.status = response.status;
   throw error;
 }
@@ -41,6 +41,20 @@ export function formData(values) {
   const form = new FormData();
   for (const [key, value] of Object.entries(values)) if (value !== null && value !== undefined) form.append(key, value);
   return form;
+}
+
+/** Scale a photo down before sending it. Phone photos are far larger than the models need. */
+export async function shrinkPhoto(file, longest = 1280) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, longest / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 2e6) return file;
+    const canvas = h("canvas", { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff"; context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return new File([await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.9))], "photo.jpg");
+  } catch { return file; } // the server explains what is wrong with it
 }
 
 /** A line that reports progress and errors, and is read out by screen readers. */
