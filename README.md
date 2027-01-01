@@ -5,6 +5,8 @@
 Seven working AI projects behind one web app. Draw a digit and a network reads it, turn on your camera and it finds
 objects and poses, watch pictures appear out of noise, or upload a spreadsheet and get a tested model back.
 
+**[Open the live app](https://emon-ai-projects.vercel.app)**
+
 Everything runs on an ordinary CPU, without API keys and without sending your files to another service.
 
 ![The front page: a drawing pad on the left, the recognised digit on the right](.github/screenshot.png)
@@ -48,7 +50,8 @@ docker build -t ai-projects .
 docker run --rm -p 8000:8000 ai-projects
 ```
 
-On Vercel, import the repository. `vercel.json` and `studio/vercel.py` contain everything it needs.
+On Vercel, import the repository and set the environment variable `VERCEL_SUPPORT_LARGE_FUNCTIONS=1`, because the models
+and libraries are larger than the default limit. `vercel.json` and `studio/vercel.py` contain the rest.
 
 Every project also has a command line:
 
